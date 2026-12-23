@@ -161,6 +161,41 @@ class ApiIT {
     }
 
     @Test
+    void sendsATextFileAsText() throws Exception {
+        philter.enqueue(new MockResponse().setBody("name\n***\n"));
+
+        final HttpResponse<String> response = postFilter("?filename=export.csv", "name\nJane Example\n", Map.of());
+
+        assertEquals(200, response.statusCode());
+        assertEquals("name\n***\n", response.body());
+        assertTrue(philter.takeRequest().getHeader("Content-Type").startsWith("text/plain"));
+    }
+
+    @Test
+    void returnsAPdfWhenAskedForOneAndAZipOtherwise() throws Exception {
+        philter.enqueue(new MockResponse().setBody("pdf"));
+        final HttpResponse<String> pdf =
+                postFilter("?filename=a.pdf", "%PDF-1.7\n", Map.of("Accept", "application/pdf"));
+        assertEquals("application/pdf", philter.takeRequest().getHeader("Accept"));
+        assertEquals("application/pdf", pdf.headers().firstValue("Content-Type").orElse(null));
+
+        philter.enqueue(new MockResponse().setBody("zip"));
+        postFilter("?filename=a.pdf", "%PDF-1.7\n", Map.of());
+        assertEquals("application/zip", philter.takeRequest().getHeader("Accept"));
+    }
+
+    @Test
+    void refusesAnUnsupportedFileWithoutCallingPhilter() throws Exception {
+        final int before = philter.getRequestCount();
+
+        final HttpResponse<String> response = postFilter("?filename=a.docx", "PK\u0003\u0004", Map.of());
+
+        assertEquals(415, response.statusCode());
+        assertTrue(response.body().contains("Unsupported file type"));
+        assertEquals(before, philter.getRequestCount());
+    }
+
+    @Test
     void exposesOutcomeCountersOnThePrometheusEndpoint() throws Exception {
         philter.enqueue(new MockResponse().setBody("redacted"));
         postFilter("", "some text", Map.of()); // routes to the default outcome

@@ -17,6 +17,7 @@ package ai.philterd.router.watch;
 
 import ai.philterd.router.audit.AuditLogger;
 import ai.philterd.router.config.WatchLocation;
+import ai.philterd.router.engine.DocumentFormat;
 import ai.philterd.router.engine.EngineRegistry;
 import ai.philterd.router.metrics.RouterMetrics;
 import ai.philterd.router.model.AttributeSources;
@@ -67,8 +68,8 @@ public class FileProcessor {
         try {
             hash = Hashing.sha256(source);
 
-            if (!ledger.markProcessed(hash)) {
-                // Already redacted identical content; just drain this copy so it is not re-seen.
+            if (!ledger.markProcessed(source, hash)) {
+                // This path was already redacted with identical content; just drain it.
                 moveTo(source, location.done);
                 return;
             }
@@ -78,14 +79,16 @@ public class FileProcessor {
 
             if (decision.rejected()) {
                 // No route matched and the default rejects: quarantine to error, never emit output.
+                ledger.forget(source, hash);
                 moveTo(source, location.error);
                 audit.rejected(hash, decision, attrs.computedLanguage(), attrs.computedClassifications());
                 metrics.recordRejected(decision);
                 return;
             }
 
-            final byte[] redacted = engines.get(decision.engine()).redact(source.toFile(), decision.policy())
-                    .getContent();
+            final DocumentFormat format = DocumentFormat.of(attrs.contentType(), attrs.extension());
+            final byte[] redacted = engines.get(decision.engine())
+                    .redact(source.toFile(), format, decision.policy(), null, false).content();
 
             final Path out = dir(location.output).resolve(source.getFileName());
             Files.write(out, redacted);
@@ -95,6 +98,9 @@ public class FileProcessor {
             metrics.recordRouted(decision);
 
         } catch (final Exception e) {
+            if (hash != null) {
+                ledger.forget(source, hash);
+            }
             LOGGER.error("Failed to process a file; moving it to the error location. Reason: {}", e.getMessage());
             try {
                 moveTo(source, location.error);

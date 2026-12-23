@@ -79,7 +79,7 @@ class PhilterEngineTlsIT {
         final PhilterEngine engine = new PhilterEngine("philter1", config);
         philter.enqueue(new MockResponse().setBody(new Buffer().write(new byte[]{9})));
 
-        assertArrayEquals(new byte[]{9}, engine.redact(file(tmp), "default", null).getContent());
+        assertArrayEquals(new byte[]{9}, engine.redact(file(tmp), DocumentFormat.PDF, "default", null, true).content());
     }
 
     @Test
@@ -87,7 +87,7 @@ class PhilterEngineTlsIT {
         final PhilterEngine engine = new PhilterEngine("philter1", baseConfig());
         philter.enqueue(new MockResponse().setBody(new Buffer().write(new byte[]{9})));
 
-        assertThrows(IOException.class, () -> engine.redact(file(tmp), "default", null));
+        assertThrows(IOException.class, () -> engine.redact(file(tmp), DocumentFormat.PDF, "default", null, true));
     }
 
     @Test
@@ -98,7 +98,7 @@ class PhilterEngineTlsIT {
         final PhilterEngine engine = new PhilterEngine("philter1", config);
         philter.enqueue(new MockResponse().setBody(new Buffer().write(new byte[]{9})));
 
-        assertArrayEquals(new byte[]{9}, engine.redact(file(tmp), "default", null).getContent());
+        assertArrayEquals(new byte[]{9}, engine.redact(file(tmp), DocumentFormat.PDF, "default", null, true).content());
     }
 
     @Test
@@ -112,7 +112,7 @@ class PhilterEngineTlsIT {
         final PhilterEngine engine = new PhilterEngine("philter1", config);
         philter.enqueue(new MockResponse().setBody(new Buffer().write(new byte[]{9})));
 
-        assertThrows(IOException.class, () -> engine.redact(file(tmp), "default", null));
+        assertThrows(IOException.class, () -> engine.redact(file(tmp), DocumentFormat.PDF, "default", null, true));
     }
 
     @Test
@@ -124,7 +124,7 @@ class PhilterEngineTlsIT {
         final PhilterEngine engine = new PhilterEngine("philter1", config);
         philter.enqueue(new MockResponse().setBody(new Buffer().write(new byte[]{9})));
 
-        assertArrayEquals(new byte[]{9}, engine.redact(file(tmp), "default", null).getContent());
+        assertArrayEquals(new byte[]{9}, engine.redact(file(tmp), DocumentFormat.PDF, "default", null, true).content());
     }
 
     private static java.io.File file(final Path tmp) throws IOException {

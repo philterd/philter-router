@@ -51,7 +51,8 @@ engines:
   philter2: { url: "http://philter2:8080", context: "batch", readTimeoutMs: 300000 }
 ```
 
-`apiKey` and `context` are optional. Do not embed secrets in the policy; resolve an API key from the
+`apiKey` and `context` are optional. Set `apiKey` to the Philter API key by itself; the router sends it as
+`Authorization: Bearer <key>`. Do not embed secrets in the policy; resolve an API key from the
 environment where possible.
 
 An engine has one `url`. To balance across several identical Philter replicas, front them with a load
@@ -127,11 +128,11 @@ an outcome (`engine` + `policy`).
 
 ```yaml
 routes:
-  - name: office-docs
-    match: { extensions: [".xlsx", ".docx"] }
+  - name: exports
+    match: { extensions: [".csv", ".log"] }
     languages: [eng, spa]
     engine: philter2
-    policy: office-default
+    policy: exports
 
   - name: medical-records
     match: { classification: { classifier: doc-type, label: medical } }

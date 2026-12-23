@@ -15,11 +15,13 @@
  */
 package ai.philterd.router.api;
 
-import ai.philterd.philter.model.BinaryFilterResponse;
 import ai.philterd.philter.model.FilterResponse;
 import ai.philterd.router.audit.AuditLogger;
+import ai.philterd.router.engine.DocumentFormat;
 import ai.philterd.router.engine.EngineRegistry;
+import ai.philterd.router.engine.PhilterEngine;
 import ai.philterd.router.engine.RequestAuthorization;
+import ai.philterd.router.engine.UnsupportedDocumentException;
 import ai.philterd.router.metrics.RouterMetrics;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.logging.log4j.LogManager;
@@ -33,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -103,11 +106,15 @@ public class FilterController {
             final String documentId;
             final MediaType contentType;
             if (isDocument) {
-                final BinaryFilterResponse response = engines.get(result.decision().engine())
-                        .redact(result.tempFile().toFile(), result.decision().policy(), context);
-                content = response.getContent();
-                documentId = response.getDocumentId();
-                contentType = MediaType.APPLICATION_OCTET_STREAM;
+                final DocumentFormat format = DocumentFormat.of(result.attributes().contentType(),
+                        result.attributes().extension());
+                final boolean pdfAsZip = !acceptsPdf(request.getHeader("Accept"));
+                final PhilterEngine.RedactedFile redacted = engines.get(result.decision().engine())
+                        .redact(result.tempFile().toFile(), format, result.decision().policy(), context, pdfAsZip);
+                content = redacted.content();
+                documentId = redacted.documentId();
+                contentType = redacted.text() ? MediaType.TEXT_PLAIN
+                        : pdfAsZip ? MediaType.APPLICATION_OCTET_STREAM : MediaType.APPLICATION_PDF;
             } else {
                 final FilterResponse response = engines.get(result.decision().engine())
                         .redactText(new String(body, StandardCharsets.UTF_8), result.decision().policy(), context);
@@ -128,6 +135,13 @@ public class FilterController {
             }
             return ok.body(content);
 
+        } catch (final UnsupportedDocumentException e) {
+            LOGGER.error("Refused '{}': {}", fileLabel, e.getMessage());
+            audit.failed(result.hash(), e.getMessage());
+            metrics.recordFailed();
+            return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(e.getMessage().getBytes(StandardCharsets.UTF_8));
         } catch (final Exception e) {
             LOGGER.error("Redaction engine call failed for '{}': {}", fileLabel, e.getMessage());
             audit.failed(result.hash(), e.getMessage());
@@ -139,6 +153,11 @@ public class FilterController {
             RequestAuthorization.clear();
             ApiRouting.deleteQuietly(result.tempFile());
         }
+    }
+
+    /** Whether the caller asked for a PDF by name. Otherwise a redacted PDF is returned in a ZIP archive. */
+    private static boolean acceptsPdf(final String accept) {
+        return accept != null && accept.toLowerCase(Locale.ROOT).contains(MediaType.APPLICATION_PDF_VALUE);
     }
 
     /** Parses an {@code X-Classification} header of comma-separated {@code classifier=label} pairs. */

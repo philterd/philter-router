@@ -18,7 +18,7 @@ output mirrors the input tree. The router selects the policy and engine per file
 | `--out DIR` | Output directory; the input tree is mirrored here (required). |
 | `--url URL` | Router base URL (default `https://localhost:8080`). |
 | `--jobs N` | Files to process at once (default 4). |
-| `--api-key KEY` | Philter API key, sent as `Authorization` and forwarded to Philter. |
+| `--api-key KEY` | Philter API key, sent as `Authorization: Bearer KEY` and forwarded to Philter. |
 | `--policy NAME` | Force a policy, overriding routing. |
 | `--context NAME` | Philter context. |
 | `--force` | Re-redact even when the output already exists. |

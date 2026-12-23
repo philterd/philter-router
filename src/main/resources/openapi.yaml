@@ -58,13 +58,18 @@ paths:
         '200':
           description: >
             The redacted content. The applied policy is in the X-Philter-Policy header and the document
-            id in the x-document-id header.
+            id in the x-document-id header. A redacted PDF is returned in a ZIP archive unless the request
+            accepts application/pdf.
           content:
             text/plain:
               schema: { type: string }
             application/octet-stream:
               schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '415':
+          description: The file is not a PDF or a UTF-8 .txt, .log, or .csv file; nothing was sent to Philter.
         '422':
-          description: The document matched no route and the default is action: reject; nothing was sent to Philter.
+          description: "The document matched no route and the default is action: reject; nothing was sent to Philter."
         '502':
           description: The redaction engine call failed.

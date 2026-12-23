@@ -15,26 +15,32 @@
  */
 package ai.philterd.router.watch;
 
+import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Tracks processed files by content hash so a file is redacted exactly once even when the watcher
+ * Tracks processed files by path and content hash so a file is redacted exactly once even when the watcher
  * re-observes it (duplicate events, a reconcile scan, or a restart within the process lifetime).
  *
  * <p>This in-memory ledger is per-process. A durable, restart-surviving ledger is a follow-up.
  */
 public class ProcessedLedger {
 
-    private final Set<String> hashes = ConcurrentHashMap.newKeySet();
+    private final Set<String> processed = ConcurrentHashMap.newKeySet();
 
-    /** Records the hash; returns true if it was newly added (i.e. not already processed). */
-    public boolean markProcessed(final String hash) {
-        return hashes.add(hash);
+    /** Records the file's path and hash; returns true if that pair was not already recorded. */
+    public boolean markProcessed(final Path source, final String hash) {
+        return processed.add(key(source, hash));
     }
 
-    public boolean isProcessed(final String hash) {
-        return hashes.contains(hash);
+    /** Removes a file that was not redacted, so it is processed when it is dropped again. */
+    public void forget(final Path source, final String hash) {
+        processed.remove(key(source, hash));
+    }
+
+    private static String key(final Path source, final String hash) {
+        return hash + ' ' + source.toAbsolutePath().normalize();
     }
 
 }

@@ -47,10 +47,6 @@ services:
   # philter1:
   #   image: philterd/philter:latest
   #   restart: unless-stopped
-  #
-  # philter2:            # the .NET engine (docx/xlsx/OCR)
-  #   image: philterd/philter-dotnet:latest
-  #   restart: unless-stopped
 
 volumes:
   ollama:

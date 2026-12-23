@@ -15,7 +15,6 @@
  */
 package ai.philterd.router.engine;
 
-import ai.philterd.philter.model.BinaryFilterResponse;
 import ai.philterd.philter.model.FilterResponse;
 import ai.philterd.philter.model.exceptions.ClientException;
 import ai.philterd.router.config.EngineConfig;
@@ -29,9 +28,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -80,7 +82,7 @@ class PhilterEngineIT {
     void forwardsConfiguredKeyWhenNoPerRequestAuthorization() throws Exception {
         philter.enqueue(new MockResponse().setBody("x"));
         engine.redactText("t", "default", null);
-        assertEquals("sk_configuredkey", philter.takeRequest().getHeader("Authorization"));
+        assertEquals("Bearer sk_configuredkey", philter.takeRequest().getHeader("Authorization"));
     }
 
     @Test
@@ -141,13 +143,56 @@ class PhilterEngineIT {
         Files.write(file, new byte[]{1, 2, 3});
         philter.enqueue(new MockResponse().setBody(new Buffer().write(new byte[]{9, 9, 9})));
 
-        final BinaryFilterResponse response = engine.redact(file.toFile(), "office", null);
+        final PhilterEngine.RedactedFile response =
+                engine.redact(file.toFile(), DocumentFormat.PDF, "office", null, true);
 
-        assertArrayEquals(new byte[]{9, 9, 9}, response.getContent());
+        assertArrayEquals(new byte[]{9, 9, 9}, response.content());
         final RecordedRequest request = philter.takeRequest();
         assertTrue(request.getPath().startsWith("/api/filter"));
         assertEquals("report.pdf", request.getRequestUrl().queryParameter("filename"));
         assertEquals("office", request.getRequestUrl().queryParameter("p"));
+        assertTrue(request.getHeader("Content-Type").startsWith("application/pdf"));
+        assertEquals("application/zip", request.getHeader("Accept"));
+    }
+
+    @Test
+    void asksForAPdfWhenNotAZip(@TempDir final Path tmp) throws Exception {
+        final Path file = tmp.resolve("report.pdf");
+        Files.write(file, new byte[]{1, 2, 3});
+        philter.enqueue(new MockResponse().setBody("pdf"));
+
+        engine.redact(file.toFile(), DocumentFormat.PDF, "office", null, false);
+
+        assertEquals("application/pdf", philter.takeRequest().getHeader("Accept"));
+    }
+
+    @Test
+    void sendsATextFileAsText(@TempDir final Path tmp) throws Exception {
+        final Path file = tmp.resolve("export.csv");
+        Files.writeString(file, "name\nJosé\n");
+        philter.enqueue(new MockResponse().setBody("name\n***\n"));
+
+        final PhilterEngine.RedactedFile response =
+                engine.redact(file.toFile(), DocumentFormat.TEXT, "office", null, false);
+
+        assertEquals("name\n***\n", new String(response.content(), StandardCharsets.UTF_8));
+        assertTrue(response.text());
+        final RecordedRequest request = philter.takeRequest();
+        assertTrue(request.getHeader("Content-Type").startsWith("text/plain"));
+        assertEquals("name\nJosé\n", request.getBody().readUtf8());
+        assertEquals("export.csv", request.getRequestUrl().queryParameter("filename"));
+    }
+
+    @Test
+    void refusesTextThatIsNotUtf8(@TempDir final Path tmp) throws Exception {
+        final Path file = tmp.resolve("a.txt");
+        for (final Charset charset : List.of(StandardCharsets.UTF_16, StandardCharsets.UTF_16LE,
+                StandardCharsets.ISO_8859_1)) {
+            Files.writeString(file, "José, 123-45-6789", charset);
+            assertThrows(UnsupportedDocumentException.class,
+                    () -> engine.redact(file.toFile(), DocumentFormat.TEXT, "office", null, false));
+        }
+        assertEquals(0, philter.getRequestCount());
     }
 
 }

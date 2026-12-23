@@ -19,7 +19,7 @@ Usage: redact-tree.sh --in DIR --out DIR [options]
   --out DIR        Output directory for redacted files (required).
   --url URL        Philter Router base URL (default: https://localhost:8080).
   --jobs N         Files to process at once (default: 4).
-  --api-key KEY    Philter API key; sent as Authorization and forwarded to Philter.
+  --api-key KEY    Philter API key; sent as a bearer token and forwarded to Philter.
   --policy NAME    Force a policy, overriding routing.
   --context NAME   Philter context.
   --force          Re-redact even when the output already exists.
@@ -92,9 +92,9 @@ redact_one() {
   [ -n "$POLICY" ]  && query="$query&p=$(urlencode "$POLICY")"
   [ -n "$CONTEXT" ] && query="$query&c=$(urlencode "$CONTEXT")"
 
-  local -a opts=(-sS -X POST --data-binary "@$file" -o "$out_file.part" -w '%{http_code}')
+  local -a opts=(-sS -X POST -H 'Accept: application/pdf' --data-binary "@$file" -o "$out_file.part" -w '%{http_code}')
   [ -n "$INSECURE" ] && opts+=(-k)
-  [ -n "$API_KEY" ]  && opts+=(-H "Authorization: $API_KEY")
+  [ -n "$API_KEY" ]  && opts+=(-H "Authorization: Bearer ${API_KEY#Bearer }")
   [ "$dir" != "." ]  && opts+=(-H "X-Source-Directory: $dir")
 
   local code

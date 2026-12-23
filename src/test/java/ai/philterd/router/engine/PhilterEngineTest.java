@@ -29,8 +29,14 @@ class PhilterEngineTest {
 
     @Test
     void fallsBackToConfiguredKey() {
-        assertEquals("configured", PhilterEngine.resolveAuthorization(null, "configured"));
-        assertEquals("configured", PhilterEngine.resolveAuthorization("   ", "configured"));
+        assertEquals("Bearer configured", PhilterEngine.resolveAuthorization(null, "configured"));
+        assertEquals("Bearer configured", PhilterEngine.resolveAuthorization("   ", "configured"));
+    }
+
+    @Test
+    void keepsAConfiguredKeyThatAlreadyHasTheScheme() {
+        assertEquals("Bearer sk_a", PhilterEngine.resolveAuthorization(null, "Bearer sk_a"));
+        assertEquals("Bearer sk_a", PhilterEngine.resolveAuthorization(null, "bearer sk_a"));
     }
 
     @Test

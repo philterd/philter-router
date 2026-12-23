@@ -22,8 +22,8 @@ watch:
       error:  "/mnt/shares/legal/.error"
 
 engines:
-  philter1: { url: "http://philter-java:8080" }    # Java engine (philterd/philter)
-  philter2: { url: "http://philter-dotnet:8080" }  # .NET engine (docx/xlsx/OCR)
+  philter1: { url: "http://philter-java:8080" }
+  philter2: { url: "http://philter2:8080" }
 
 classifiers:                    # named map; local endpoints only
   doc-type:
@@ -38,11 +38,11 @@ classifiers:                    # named map; local endpoints only
       {{text}}
 
 routes:                         # ordered, first match wins
-  - name: office-docs
-    match: { extensions: [".xlsx", ".docx"] }   # cheap metadata match
+  - name: exports
+    match: { extensions: [".csv", ".log"] }   # cheap metadata match
     languages: [eng, spa]                       # accept English or Spanish
     engine: philter2
-    policy: office-default
+    policy: exports
 
   - name: legal-intake
     match: { directories: ["/mnt/shares/legal"] }

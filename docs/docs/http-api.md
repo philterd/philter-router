@@ -33,6 +33,16 @@ The API is a Spring Boot application. Spring Boot Actuator adds operational endp
 Philter-compatible ones: `GET /actuator/health` (with liveness and readiness groups) and
 `GET /actuator/prometheus` for metrics.
 
+## Supported files
+
+| File | Sent to Philter as | Result |
+| --- | --- | --- |
+| PDF, detected from the bytes | PDF | ZIP archive holding the redacted PDF, or the PDF itself with `Accept: application/pdf` |
+| `.txt`, `.log`, `.csv` in UTF-8 | text | Redacted text |
+
+Any other file, or a text file in another encoding, is refused with `415 Unsupported Media Type` and is not sent to Philter. CSV is
+redacted as plain text, without column rules.
+
 ## OpenAPI specification
 
 The API is described by an OpenAPI 3 specification served at `GET /openapi.yaml` (for example
@@ -59,6 +69,9 @@ If a Philter engine requires an API key, either configure it per engine (`engine
 an `Authorization` header with the request; the router forwards that header to Philter. A per-request
 `Authorization` header takes precedence over the configured key.
 
+Send the header as `Authorization: Bearer <key>`: the router forwards it unchanged, and Philter refuses a
+key without `Bearer `. A configured `apiKey` is the key by itself, and the router adds `Bearer `.
+
 ## Examples
 
 Redact text:
@@ -70,6 +83,6 @@ curl -X POST --data-binary 'His SSN is 123-45-6789.' localhost:8080/api/filter
 Redact a file:
 
 ```
-curl -X POST --data-binary @report.docx \
-  'localhost:8080/api/filter?filename=report.docx' -o redacted.docx
+curl -X POST --data-binary @report.pdf -H 'Accept: application/pdf' \
+  'localhost:8080/api/filter?filename=report.pdf' -o redacted.pdf
 ```

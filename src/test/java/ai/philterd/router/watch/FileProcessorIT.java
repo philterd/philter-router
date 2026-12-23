@@ -153,19 +153,57 @@ class FileProcessorIT {
     }
 
     @Test
-    void identicalContentIsProcessedOnce() throws Exception {
+    void identicalContentUnderAnotherNameGetsItsOwnOutput() throws Exception {
+        philter.enqueue(new MockResponse().setBody("R"));
         philter.enqueue(new MockResponse().setBody("R"));
         final Path a = in("a.txt");
         Files.writeString(a, "same content");
         processor.process(a, location);
 
-        // A different filename with identical content must not be redacted again.
         final Path b = in("b.txt");
         Files.writeString(b, "same content");
         processor.process(b, location);
 
-        assertEquals(1, philter.getRequestCount(), "identical content should reach the engine only once");
-        assertTrue(Files.exists(Path.of(location.done).resolve("b.txt")), "the duplicate is still drained to done");
+        assertTrue(Files.exists(Path.of(location.output).resolve("a.txt")));
+        assertTrue(Files.exists(Path.of(location.output).resolve("b.txt")));
+        assertTrue(Files.exists(Path.of(location.done).resolve("b.txt")));
+    }
+
+    @Test
+    void sameFileIsRedactedOnce() throws Exception {
+        philter.enqueue(new MockResponse().setBody("R"));
+        for (int i = 0; i < 2; i++) {
+            Files.writeString(in("a.txt"), "same content");
+            processor.process(in("a.txt"), location);
+        }
+
+        assertEquals(1, philter.getRequestCount());
+        assertFalse(Files.exists(in("a.txt")), "the repeat is still drained");
+    }
+
+    @Test
+    void aFailedFileIsTriedAgain() throws Exception {
+        philter.enqueue(new MockResponse().setResponseCode(500));
+        philter.enqueue(new MockResponse().setBody("R"));
+        for (int i = 0; i < 2; i++) {
+            Files.writeString(in("a.txt"), "same content");
+            processor.process(in("a.txt"), location);
+        }
+
+        assertTrue(Files.exists(Path.of(location.output).resolve("a.txt")), "the retry should be redacted");
+        assertTrue(Files.exists(Path.of(location.done).resolve("a.txt")));
+    }
+
+    @Test
+    void unsupportedFileMovesToErrorWithoutCallingEngine() throws Exception {
+        final Path file = in("a.json");
+        Files.writeString(file, "{\"name\": \"Jane Example\"}");
+
+        processor.process(file, location);
+
+        assertTrue(Files.exists(Path.of(location.error).resolve("a.json")));
+        assertFalse(Files.exists(Path.of(location.output).resolve("a.json")));
+        assertEquals(0, philter.getRequestCount());
     }
 
 }

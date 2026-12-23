@@ -10,7 +10,7 @@ A route's `match` block can contain any of:
 | Field | Matches on |
 | --- | --- |
 | `contentTypes` | The content type detected from the file's bytes by Apache Tika, for example `application/pdf`. This is more reliable than the extension because it inspects the content. |
-| `extensions` | The filename extension, for example `.docx`. |
+| `extensions` | The filename extension, for example `.pdf`. |
 | `directories` | The source directory (a path prefix). |
 | `classification` | A label returned by a named classifier: `{ classifier: <name>, label: <label> }`. |
 

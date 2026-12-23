@@ -40,11 +40,22 @@ For each detected file the watcher:
    On failure the source is moved to `error`. A file never remains in the watched directory
    unprocessed, and is never left neither redacted nor flagged.
 
+## Supported files
+
+| File | Sent to Philter as | Result |
+| --- | --- | --- |
+| PDF, detected from the bytes | PDF | Redacted PDF |
+| `.txt`, `.log`, `.csv` in UTF-8 | text | Redacted text |
+
+Any other file, or a text file in another encoding, is refused, moved to `error`, and is not sent to Philter. CSV is
+redacted as plain text, without column rules.
+
 ## Exactly-once
 
-Files are tracked by content hash, so identical content is processed once even when the watcher
+Files are tracked by path and content hash, so an unchanged file is redacted once even when the watcher
 re-observes it (duplicate events, the reconcile scan, or a restart within the process lifetime). The
-`output`, `done`, and `error` directories are excluded from scanning.
+`output`, `done`, and `error` directories are excluded from scanning. A copy under another name is redacted
+separately, and a file that failed is tried again when it is dropped again.
 
 The processed ledger is in-memory and per-process. Because it is not shared, run only one watcher per
 set of directories: two watchers on the same location would redact each file twice and contend on the

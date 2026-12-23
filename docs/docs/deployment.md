@@ -215,8 +215,7 @@ a connection fails. That handles a replica that is down or unreachable, but noth
 returning errors or hanging, which is the case a health-checked balancer covers.
 
 **Separate named engines are not a pool.** Define distinct engines when they differ in capability or
-policy, such as a Java engine and a .NET engine for `docx`/`xlsx`/OCR, and route to them by file
-attributes. Interchangeable replicas of the same engine belong behind one balancer under one name.
+policy, and route to them by file attributes. Interchangeable replicas of the same engine belong behind one balancer under one name.
 
 If the balancer terminates TLS with a self-signed certificate, `caCertPath` and `insecureSkipVerify`
 apply to the balancer's certificate rather than the replicas'. See

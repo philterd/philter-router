@@ -24,10 +24,20 @@ import java.io.File;
 import java.io.IOException;
 import java.net.ProxySelector;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Duration;
 
 /** A named Philter engine the router forwards files to, wrapping the Philter Java SDK client. */
 public class PhilterEngine {
+
+    private static final String BEARER = "Bearer ";
+
+    /** A redacted file, and whether it is text rather than binary. */
+    public record RedactedFile(byte[] content, String documentId, boolean text) {
+    }
 
     private final String name;
     private final String context;
@@ -79,13 +89,19 @@ public class PhilterEngine {
         return Duration.ofMillis(timeout);
     }
 
-    /** The per-request Authorization if present, otherwise the configured key, otherwise none. */
+    /**
+     * The per-request Authorization as sent, otherwise the configured key as a bearer token, otherwise
+     * none. The configured key may already include the scheme.
+     */
     static String resolveAuthorization(final String perRequest, final String configured) {
         if (perRequest != null && !perRequest.isBlank()) {
             return perRequest;
         }
         if (configured != null && !configured.isBlank()) {
-            return configured;
+            final String key = configured.strip();
+            return key.regionMatches(true, 0, BEARER, 0, BEARER.length())
+                    ? BEARER + key.substring(BEARER.length()).strip()
+                    : BEARER + key;
         }
         return null;
     }
@@ -94,15 +110,39 @@ public class PhilterEngine {
         return name;
     }
 
-    /** Sends the file to Philter under the given policy (default context). */
-    public BinaryFilterResponse redact(final File file, final String policy) throws IOException {
-        return redact(file, policy, null);
+    /**
+     * Sends the file to Philter under the given policy and context.
+     *
+     * @param pdfAsZip whether a redacted PDF comes back in a ZIP archive instead of as a PDF.
+     */
+    public RedactedFile redact(final File file, final DocumentFormat format, final String policy,
+                               final String context, final boolean pdfAsZip) throws IOException {
+        if (format == DocumentFormat.TEXT) {
+            final FilterResponse response =
+                    client.filter(effectiveContext(context), policy, file.getName(), readText(file));
+            return new RedactedFile(response.getFilteredText().getBytes(StandardCharsets.UTF_8),
+                    response.getDocumentId(), true);
+        }
+        final BinaryFilterResponse response = pdfAsZip
+                ? client.filter(effectiveContext(context), policy, file.getName(), file)
+                : client.filterToPdf(effectiveContext(context), policy, file.getName(), file);
+        return new RedactedFile(response.getContent(), response.getDocumentId(), false);
     }
 
-    /** Sends the file to Philter under the given policy and context. */
-    public BinaryFilterResponse redact(final File file, final String policy, final String context)
-            throws IOException {
-        return client.filter(effectiveContext(context), policy, file.getName(), file);
+    /** Reads a UTF-8 file, refusing other encodings, whose garbled text the filters would not match. */
+    private static String readText(final File file) throws IOException {
+        final byte[] bytes = Files.readAllBytes(file.toPath());
+        final String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (final CharacterCodingException e) {
+            throw new UnsupportedDocumentException("The text file is not UTF-8.");
+        }
+        // UTF-16 without a byte order mark can decode as UTF-8, with a NUL beside each character.
+        if (text.indexOf('\0') >= 0) {
+            throw new UnsupportedDocumentException("The text file is not UTF-8.");
+        }
+        return text;
     }
 
     /** Sends text to Philter under the given policy and context. */

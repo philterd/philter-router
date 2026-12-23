@@ -20,6 +20,11 @@ falls to the mandatory **default**. The default either redacts with a policy or,
 refuses the file (quarantined to `error` by the watcher, `422` over the API). No file is ever passed
 through unredacted.
 
+## Supported files
+
+PDF files, and `.txt`, `.log`, and `.csv` files in UTF-8. CSV is redacted as plain text. Any other file is
+refused (moved to `error` by the watcher, `415` over the API) and is not sent to Philter.
+
 ## Status
 
 Two entry points share one routing pipeline (Tika extraction and content-type detection, OpenNLP
@@ -101,7 +106,7 @@ engine is always chosen by routing.
 
 ```
 curl -X POST --data-binary 'His SSN is 123-45-6789.' localhost:8080/api/filter
-curl -X POST --data-binary @report.docx 'localhost:8080/api/filter?filename=report.docx' -o redacted.docx
+curl -X POST --data-binary @report.pdf -H 'Accept: application/pdf' 'localhost:8080/api/filter?filename=report.pdf' -o redacted.pdf
 ```
 
 The API is a Spring Boot application (matching Philter). Spring Boot Actuator adds operational

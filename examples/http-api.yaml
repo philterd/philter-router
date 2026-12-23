@@ -14,8 +14,8 @@ server:
   port: 8080
 
 engines:
-  philter1: { url: "http://philter1:8080" }    # Java engine
-  philter2: { url: "http://philter2:8080" }    # .NET engine (docx/xlsx/OCR)
+  philter1: { url: "http://philter1:8080" }
+  philter2: { url: "http://philter2:8080" }
 
 classifiers:
   doc-type:
@@ -30,11 +30,11 @@ classifiers:
       {{text}}
 
 routes:
-  - name: office-docs
-    match: { extensions: [".xlsx", ".docx"] }
+  - name: exports
+    match: { extensions: [".csv", ".log"] }
     languages: [eng, spa]
     engine: philter2
-    policy: office-default
+    policy: exports
 
   - name: medical-records
     match: { classification: { classifier: doc-type, label: medical } }
